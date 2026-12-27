@@ -2,8 +2,8 @@
 <style>:root{--ink:#24282b;--gold:#e5a000}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:#fff}
 header{background:var(--ink);color:#fff;border-bottom:5px solid var(--gold);padding:14px 16px}header b{display:block;font-size:20px}header a{color:#fff;margin-right:16px}
 main{max-width:640px;margin:auto;padding:16px}input,select,textarea,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin:4px 0 12px;border:1px solid #999;border-radius:4px}
-button{background:var(--gold);border:0;font-weight:600}.row{display:block;padding:12px 0;border-bottom:1px solid #ddd;color:inherit;text-decoration:none}.late{border-left:5px solid #b3261e;padding-left:10px}</style>
-<header><b>IRONCREST PROJECTS LIMITED</b><nav id="nav" hidden><a href="#">Follow-ups</a><a href="#all">Enquiries</a><a href="#new">New enquiry</a><a href="#out">Sign out</a></nav></header><main id="m">Loading</main>
+button{background:var(--gold);border:0;font-weight:600}.row{display:block;padding:12px 0;border-bottom:1px solid #ddd;color:inherit;text-decoration:none}.late{border-left:5px solid #b3261e;padding-left:10px}.kv{background:#f6f6f6;border-radius:4px;padding:10px;margin:8px 0}.kv p{margin:0 0 8px;white-space:pre-wrap}.tag{font-size:12px;font-weight:600;background:var(--gold);border-radius:3px;padding:1px 6px;margin-left:6px}</style>
+<header><b>IRONCREST PROJECTS LIMITED</b><nav id="nav" hidden><a href="#">Follow-ups</a><a href="#web">Unassigned</a><a href="#all">Enquiries</a><a href="#new">New enquiry</a><a href="#out">Sign out</a></nav></header><main id="m">Loading</main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const URL_ = 'https://tqkqdehoocfgufpaoagp.supabase.co';
@@ -42,24 +42,26 @@ async function show() {
     const r = ok(await db.from('enquiries').select('*, customers(*)').eq('id', id).single());
     const notes = ok(await db.from('notes').select('*').eq('enquiry_id', id).order('id', { ascending: false }));
     const c = r.customers;
-    m.innerHTML = `<h2>${esc(r.service)}</h2><p>${esc(c.name)}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a><br>${esc(c.email)}</p><form>
+    const web = r.source !== 'staff', det = Object.entries(r.details || {});
+    m.innerHTML = `<h2>${esc(r.service)}</h2><p>${esc(c.name)}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a><br>${esc(c.email)}</p>` +
+      (web ? `<div class="kv"><p><b>Received from the website</b> (${r.source === 'website_quote' ? 'quote form' : 'contact form'}), ${new Date(r.created_at).toLocaleString()}${r.consent_at ? '. Consent given.' : ''}</p>${det.map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('')}</div>` : '') + `<form>
 Stage<select name="stage">${S.map(s => `<option ${s === r.stage ? 'selected' : ''}>${s}</option>`).join('')}</select>
-Assigned to<select name="owner">${staff.filter(s => s.is_active).map(s => `<option value="${s.id}" ${s.id === r.owner ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+Assigned to<select name="owner"><option value="">Unassigned</option>${staff.filter(s => s.is_active).map(s => `<option value="${s.id}" ${s.id === r.owner ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
 Next follow-up<input type="date" name="due" value="${esc(r.due)}">Note<textarea name="note"></textarea><button>Save update</button></form><h3>History</h3>` +
       notes.map(n => `<div class="row">${esc(n.body)}<br><small>${esc(staff.find(s => s.id === n.author)?.name)}, ${new Date(n.created_at).toLocaleString()}</small></div>`).join('');
     return onSubmit(async f => {
       if (f.stage === 'Lost' && !f.note.trim()) return alert('Write why the job was lost.');
       const done = ['Converted','Lost','Closed'].includes(f.stage);
-      ok(await db.from('enquiries').update({ stage: f.stage, owner: f.owner, due: done ? null : f.due || null }).eq('id', id));
+      ok(await db.from('enquiries').update({ stage: f.stage, owner: f.owner || null, due: done ? null : f.due || null }).eq('id', id));
       ok(await db.from('notes').insert({ enquiry_id: id, body: `Stage: ${f.stage}. ${f.note}` }));
       show();
     });
   }
-  const all = h === 'all';
+  const all = h === 'all', web = h === 'web';
   let q = db.from('enquiries').select('*, customers(name)');
-  q = all ? q.order('id', { ascending: false }) : q.not('due', 'is', null).order('due');
+  q = web ? q.is('owner', null).not('stage', 'in', '("Converted","Lost","Closed")').order('id', { ascending: false }) : all ? q.order('id', { ascending: false }) : q.not('due', 'is', null).order('due');
   const rows = ok(await q), today = new Date().toLocaleDateString('en-CA');
-  m.innerHTML = `<h2>${all ? 'All enquiries' : 'Follow-ups'}</h2>` + (rows.map(r => `<a class="row ${r.due && r.due < today ? 'late' : ''}" href="#e${r.id}"><b>${esc(r.customers.name)}</b>: ${esc(r.service)}<br><small>${esc(r.stage)}${r.due ? ', follow up ' + esc(r.due) : ''}</small></a>`).join('') || `<p>${all ? 'No enquiries yet. Tap New enquiry.' : 'No follow-ups are scheduled.'}</p>`);
+  m.innerHTML = `<h2>${web ? 'Unassigned enquiries' : all ? 'All enquiries' : 'Follow-ups'}</h2>` + (rows.map(r => `<a class="row ${r.due && r.due < today ? 'late' : ''}" href="#e${r.id}"><b>${esc(r.customers.name)}</b>: ${esc(r.service)}${r.source !== 'staff' ? '<span class="tag">Website</span>' : ''}${r.owner ? '' : '<span class="tag">Unassigned</span>'}<br><small>${esc(r.stage)}${r.due ? ', follow up ' + esc(r.due) : ''}</small></a>`).join('') || `<p>${web ? 'Nothing is waiting to be assigned.' : all ? 'No enquiries yet. Tap New enquiry.' : 'No follow-ups are scheduled.'}</p>`);
 }
 if (KEY.startsWith('PASTE')) m.textContent = 'Setup not finished: add the publishable key to this file.';
 else { db = supabase.createClient(URL_, KEY); addEventListener('hashchange', show); show(); }

@@ -1,4 +1,5 @@
 (function(){
+ var SB_URL="https://tqkqdehoocfgufpaoagp.supabase.co",SB_KEY="sb_publishable_8KXZZk0rwVlcXZqpV5POsA_dKzbu-eO";
  document.documentElement.classList.add("js");
  var rv=document.querySelectorAll(".reveal");
  if("IntersectionObserver" in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{threshold:.15});rv.forEach(function(e){io.observe(e)})}else{rv.forEach(function(e){e.classList.add("in")})}
@@ -26,11 +27,12 @@
   f.addEventListener('submit',function(e){
    e.preventDefault();clear();st.className='status';st.textContent='';
    if(!check())return;
-   var d=new FormData(f);d.set('ts',String(loaded));btn.disabled=true;var t=btn.textContent;btn.textContent='Sending';
-   fetch(f.action,{method:'POST',body:d,headers:{'Accept':'application/json'}}).then(function(r){return r.json().catch(function(){return{ok:false}})}).then(function(j){
-    if(j.ok){f.reset();st.className='status ok';st.innerHTML='<b>Request received.</b> Your reference is <b>'+j.reference+'</b>. We will contact you using the details you gave.';st.setAttribute('tabindex','-1');st.focus()}
-    else{if(j.errors){Object.keys(j.errors).forEach(function(k){show(k,j.errors[k])})}
-     st.className='status bad';st.textContent=(j.message)||'The form could not be sent. Check the highlighted fields, or call or email us instead.';}
-   }).catch(function(){st.className='status bad';st.textContent='The form could not be sent. Check your connection, or call or email us instead.'}).then(function(){btn.disabled=false;btn.textContent=t})
+   var d=new FormData(f);btn.disabled=true;var t=btn.textContent;btn.textContent='Sending';
+   var g=function(k){return (d.get(k)||'').toString()};
+   var body={p_form:f.getAttribute('data-enquiry'),p_name:g('name'),p_phone:g('phone'),p_email:g('email'),p_service:g('service'),p_org:g('organisation'),p_location:g('location'),p_description:g('description'),p_timeline:g('timeline'),p_budget:g('budget'),p_message:g('message'),p_consent:g('consent')==='yes',p_hp:g('website_url'),p_elapsed:Date.now()-loaded};
+   fetch(SB_URL+'/rest/v1/rpc/submit_web_enquiry',{method:'POST',headers:{'Content-Type':'application/json','apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return null}).then(function(j){return{ok:r.ok,j:j}})}).then(function(x){
+    if(x.ok&&typeof x.j==='string'){f.reset();st.className='status ok';st.innerHTML='<b>Request received.</b> Your reference is <b></b>. We will contact you using the details you gave.';st.querySelectorAll('b')[1].textContent=x.j;st.setAttribute('tabindex','-1');st.focus()}
+    else{st.className='status bad';st.textContent=(x.j&&x.j.message&&x.j.code==='P0001')?x.j.message:'The form could not be sent. Please try again, or call or message us on WhatsApp.'}
+   }).catch(function(){st.className='status bad';st.textContent='The form could not be sent. Check your connection, or call or message us on WhatsApp.'}).then(function(){btn.disabled=false;btn.textContent=t})
   })})
 })();
