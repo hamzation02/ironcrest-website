@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>IRONCREST Password</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Montserrat:wght@600;800&display=swap"><meta name="referrer" content="no-referrer"><style>:root{--ink:#0B1F3A;--gold:#C49A35}body{margin:0;font:16px/1.5 Inter,Arial,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--ink);color:#fff;border-bottom:5px solid var(--gold);padding:14px 16px}header b{display:block;font-size:20px}header a{color:#fff;margin-right:16px}
+main{max-width:640px;margin:auto;padding:16px}input,select,textarea,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin:4px 0 12px;border:1px solid #999;border-radius:4px}
+button{background:var(--gold);border:0;font-weight:600}.row{display:block;padding:12px 0;border-bottom:1px solid #ddd;color:inherit;text-decoration:none}.late{border-left:5px solid #b3261e;padding-left:10px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:right}td:first-child,th:first-child{text-align:left}.it{display:grid;grid-template-columns:1fr 2fr;gap:0 8px;border-bottom:1px solid #ddd;margin-bottom:8px}.it input:first-child{grid-column:1/-1}.print{display:none}
+@media print{header,.no{display:none}.print{display:block}main{max-width:none}}h1,h2,header b{font-family:Montserrat,Arial,sans-serif}th{background:var(--ink);color:#fff}
+.lh{justify-content:space-between;align-items:center;gap:16px;border-bottom:3px solid var(--gold);padding-bottom:12px}.brand{display:flex;align-items:center;gap:12px}.brand svg{width:58px;height:55px}
+.name{border-left:2px solid var(--gold);padding-left:12px;font:800 28px/1.1 Montserrat,Arial,sans-serif}.name small{display:block;font-size:10px;font-weight:600;letter-spacing:5px;color:#454B54}
+.contact{text-align:right;font-size:12px;color:#454B54}.foot{border-top:2px solid var(--gold);margin-top:40px;padding-top:8px;font-size:11px;text-align:center;color:#454B54}
+@media print{.lh.print{display:flex}@page{size:A4;margin:14mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}main{padding:0}}</style>
+<header><b>IRONCREST PROJECTS LIMITED</b><a href="./">Back to staff system</a></header><main id="m">Loading</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const arrived = location.hash;
+const db = supabase.createClient('https://tqkqdehoocfgufpaoagp.supabase.co', 'sb_publishable_8KXZZk0rwVlcXZqpV5POsA_dKzbu-eO');
+const m = document.getElementById('m');
+const submit = fn => m.querySelector('form').onsubmit = async e => {
+  e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true;
+  try { await fn(Object.fromEntries(new FormData(e.target))) } finally { b.disabled = false }
+};
+async function show() {
+  const { data: { session } } = await db.auth.getSession();
+  if (arrived.includes('error')) m.innerHTML = '<p>That link has expired or was already used. <a href="reset.html">Ask for a new one</a>.</p>';
+  else if (session) {
+    m.innerHTML = '<h2>Set a new password</h2><form>New password (10 or more characters)<input name="a" type="password" minlength="10" required autocomplete="new-password">Repeat it<input name="b" type="password" required autocomplete="new-password"><button>Save password</button></form>';
+    submit(async f => {
+      if (f.a !== f.b) return alert('The two passwords do not match.');
+      const { error } = await db.auth.updateUser({ password: f.a });
+      if (error) return alert(error.message);
+      m.innerHTML = '<p>Password changed. <a href="./">Open the staff system</a>.</p>';
+    });
+  } else {
+    m.innerHTML = '<h2>Reset password</h2><form>Your staff email<input name="email" type="email" required><button>Send reset link</button></form>';
+    submit(async f => {
+      const { error } = await db.auth.resetPasswordForEmail(f.email, { redirectTo: 'https://ironcrestprojectsltd.com/staff/reset.html' });
+      m.innerHTML = error ? '<p>The email could not be sent. Try again later.</p>' : '<p>If that email belongs to a staff account, a reset link is on its way.</p>';
+    });
+  }
+}
+show();
+</script></html>
