@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>IRONCREST Dashboard</title>
+<style>:root{--ink:#0B1F3A;--gold:#C49A35}body{margin:0;font:16px/1.5 Inter,Arial,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--ink);color:#fff;border-bottom:5px solid var(--gold);padding:14px 16px}header b{display:block;font-size:20px}header a{color:#fff;margin-right:16px}
+main{max-width:640px;margin:auto;padding:16px}select,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin:4px 0 12px;border:1px solid #999;border-radius:4px}button{background:var(--gold);border:0;font-weight:600}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.c{background:#f4f2ee;border-top:3px solid var(--gold);padding:10px}.c b{display:block;font-size:22px}
+h2,h3{color:var(--ink)}.t{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}.t a{background:var(--ink);color:#fff;text-decoration:none;text-align:center;padding:10px 4px;border-radius:10px;font-size:13px;border-bottom:4px solid var(--gold)}.t span{display:block;font-size:24px}
+.box{border:1px solid #e2dfd8;border-radius:10px;padding:12px;margin:12px 0}.box h3{margin:0 0 10px}.pie{display:flex;align-items:center;gap:16px}.d{width:130px;height:130px;flex:none;border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 38%,#000 39%);mask:radial-gradient(circle,transparent 38%,#000 39%)}.k{font-size:13px}.k i{display:inline-block;width:10px;height:10px;margin-right:6px}
+.bars{display:flex;align-items:flex-end;gap:8px;height:150px}.bars div{flex:1;text-align:center;font-size:12px}.bars i{display:block;background:var(--ink);border-top:4px solid var(--gold);border-radius:4px 4px 0 0}
+.r{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #ddd;padding:8px 0}a.r{color:inherit}</style>
+<header><b>IRONCREST PROJECTS LIMITED</b>Staff dashboard</header>
+<main><nav class="t"><a href="./#new"><span>➕</span>New enquiry</a><a href="./#"><span>⏰</span>Follow-ups</a><a href="./#web"><span>📥</span>Unassigned</a><a href="./#all"><span>📋</span>Enquiries</a><a href="quotes.html#new"><span>📝</span>New quote</a><a href="quotes.html"><span>📄</span>Quotations</a><a href="reset.html"><span>🔑</span>Password</a><a href="../"><span>🌐</span>Website</a><a href="./#out"><span>🚪</span>Sign out</a><a id="del" href="clean.html" hidden><span>🗑️</span>Delete records</a></nav><h2>Overview</h2><select id="days"><option value="0">All time</option><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select><div id="m">Loading</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient('https://tqkqdehoocfgufpaoagp.supabase.co', 'sb_publishable_8KXZZk0rwVlcXZqpV5POsA_dKzbu-eO');
+const m = document.getElementById('m'), sel = document.getElementById('days');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const N = v => '₦' + Number(v).toLocaleString('en-NG', { minimumFractionDigits: 2 });
+const card = (l, v) => `<div class="c">${l}<b>${v}</b></div>`;
+const line = (a, b) => `<div class="r"><span>${esc(a)}</span><b>${b}</b></div>`;
+function csv(name, rows) {
+  // Visitors type some of this text, so stop spreadsheets reading it as a formula
+  const cell = v => '"' + String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' }));
+  a.download = name; a.click();
+}
+const colors = ['#0B1F3A','#C49A35','#454B54','#2E7D5B','#B3261E','#4A78B0','#8E6BAE','#D9822B','#9AA0A6'];
+function pie(title, data) {
+  const d = data.filter(x => x[1]), total = d.reduce((t, x) => t + x[1], 0);
+  let at = 0;
+  const stops = d.map((x, i) => `${colors[i % 9]} ${at}% ${at += x[1] / total * 100}%`).join(',');
+  return `<div class="box"><h3>${title}</h3>` + (total ? `<div class="pie"><div class="d" style="background:conic-gradient(${stops})"></div><div class="k">${d.map((x, i) => `<div><i style="background:${colors[i % 9]}"></i>${esc(x[0])}: <b>${x[1]}</b> (${Math.round(x[1] / total * 100)}%)</div>`).join('')}</div></div>` : 'No records yet.') + '</div>';
+}
+function bars(title, data) {
+  const max = Math.max(1, ...data.map(x => x[1]));
+  return `<div class="box"><h3>${title}</h3><div class="bars">${data.map(x => `<div><b>${x[1]}</b><i style="height:${x[1] / max * 100}px"></i>${esc(x[0])}</div>`).join('')}</div></div>`;
+}
+async function show() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { m.innerHTML = '<p><a href="./">Sign in first</a>, then come back.</p>'; return }
+  const res = await Promise.all([
+    db.from('enquiries').select('*, customers(name, phone)').order('id', { ascending: false }),
+    db.from('quotations').select('*, enquiries(customers(name))').order('id', { ascending: false }),
+    db.from('customers').select('id, created_at'),
+    db.from('notes').select('body, created_at, enquiry_id').order('id', { ascending: false }).limit(5)]);
+  const bad = res.find(r => r.error);
+  if (bad) { m.textContent = bad.error.message; return }
+  const { data: me } = await db.from('staff').select('role').eq('id', session.user.id).maybeSingle();
+  document.getElementById('del').hidden = me?.role !== 'admin';
+  const [E, Q, C, notes] = res.map(r => r.data);
+  const d = +sel.value, from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - d + 1);
+  const inRange = x => !d || new Date(x.created_at) >= from;
+  const en = E.filter(inRange), today = new Date().toLocaleDateString('en-CA');
+  const overdue = E.filter(e => e.due && e.due < today);
+  // Latest revision of each quotation; the date filter follows its enquiry
+  const seen = new Set(), ids = new Set(en.map(e => e.id));
+  const qs = Q.sort((a, b) => b.rev - a.rev).filter(q => !seen.has(q.number) && seen.add(q.number)).filter(q => ids.has(q.enquiry_id));
+  const stage = s => en.filter(e => e.stage === s).length;
+  const sum = s => N(qs.filter(q => s.includes(q.status)).reduce((t, q) => t + Number(q.total), 0));
+  const count = s => qs.filter(q => q.status === s).length;
+  const months = [...Array(6)].map((_, i) => { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() - 5 + i);
+    return [x.toLocaleString('en', { month: 'short' }), E.filter(e => { const c = new Date(e.created_at); return c.getMonth() === x.getMonth() && c.getFullYear() === x.getFullYear() }).length] });
+  const stages = [...new Set(en.map(e => e.stage))].map(s => [s, stage(s)]);
+  const web = en.filter(e => e.source && e.source !== 'staff').length;
+  m.innerHTML = '<div class="g">' + card('New customers', C.filter(inRange).length) + card('Enquiries', en.length) + card('New, not handled', stage('New')) + card('Overdue follow-ups', overdue.length) + card('Converted', stage('Converted')) + card('Lost', stage('Lost')) + '</div>'
+    + pie('Enquiries by stage', stages)
+    + pie('Quotations by status', ['Draft','Pending Approval','Approved','Sent','Accepted','Rejected'].map(s => [s, count(s)]))
+    + bars('Enquiries, last 6 months', months)
+    + pie('Where enquiries come from', [['Website', web], ['Added by staff', en.length - web]])
+    + '<div class="g">' + card('Awaiting customer', sum(['Sent'])) + card('Accepted value', sum(['Accepted'])) + '</div>'
+    + '<h3>Overdue follow-ups (all dates)</h3>' + (overdue.map(e => `<a class="r" href="./#e${e.id}"><span>${esc(e.customers.name)}: ${esc(e.service)}</span><b>${esc(e.due)}</b></a>`).join('') || '<p>Nothing overdue.</p>')
+    + '<h3>Recent activity</h3>' + notes.map(n => `<a class="r" href="./#e${n.enquiry_id}"><span>${esc(n.body)}</span></a>`).join('')
+    + '<h3>Reports</h3><button id="x1">Download enquiries (CSV)</button><button id="x2">Download quotations (CSV)</button>';
+  document.getElementById('x1').onclick = () => csv('enquiries.csv', [['Date','Customer','Phone','Job','Stage','Follow-up'], ...en.map(e => [e.created_at.slice(0, 10), e.customers.name, e.customers.phone, e.service, e.stage, e.due])]);
+  document.getElementById('x2').onclick = () => csv('quotations.csv', [['Number','Revision','Customer','Status','Total','Issued'], ...qs.map(q => [q.number, q.rev, q.enquiries.customers.name, q.status, q.total, q.issued])]);
+}
+sel.onchange = show; show();
+</script></html>
