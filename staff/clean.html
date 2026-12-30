@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>IRONCREST Delete records</title>
+<style>body{margin:0;font:16px/1.5 Arial,sans-serif;color:#0B1F3A}header{background:#0B1F3A;color:#fff;border-bottom:5px solid #C49A35;padding:14px 16px}header a{color:#fff;display:block}
+main{max-width:640px;margin:auto;padding:16px}input,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;margin:6px 0 14px;border:1px solid #999;border-radius:4px}button{background:#b3261e;color:#fff;border:0;font-weight:600}button:disabled{opacity:.4}.r{border-bottom:1px solid #ddd;padding:10px 0}.r button{width:auto;padding:6px 16px;margin:6px 0 0}</style>
+<header><b>IRONCREST PROJECTS LIMITED</b><a href="./">Back to staff system</a></header>
+<main><h2>Delete records</h2><p>Deleting is permanent. A backup file downloads first. For a real job that ended, set its stage to Closed instead.</p>
+<p id="n"></p><div id="list"></div><h3>Delete everything</h3><p>All customers, enquiries, notes and quotations. Staff accounts stay.</p>Type DELETE to confirm<input id="w" autocomplete="off"><button id="b" disabled>Delete all records</button></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient('https://tqkqdehoocfgufpaoagp.supabase.co', 'sb_publishable_8KXZZk0rwVlcXZqpV5POsA_dKzbu-eO');
+const w = document.getElementById('w'), b = document.getElementById('b'), n = document.getElementById('n');
+const tables = ['customers', 'enquiries', 'notes', 'quotations'];
+async function readAll() {
+  const out = {};
+  for (const t of tables) {
+    out[t] = [];
+    for (let i = 0; ; i += 1000) {
+      const { data, error } = await db.from(t).select('*').order('id').range(i, i + 999);
+      if (error) throw error;
+      out[t].push(...data);
+      if (data.length < 1000) break;
+    }
+  }
+  return out;
+}
+const counts = d => tables.map(t => t + ': ' + d[t].length).join(', ');
+function save(data) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = 'ironcrest-backup-' + Date.now() + '.json'; a.click();
+}
+function draw(d) {
+  n.textContent = 'Now in the system. ' + counts(d);
+  const list = document.getElementById('list');
+  list.textContent = '';
+  for (const e of [...d.enquiries].reverse()) {
+    const c = d.customers.find(x => x.id === e.customer_id) || {};
+    const q = d.quotations.filter(x => x.enquiry_id === e.id);
+    const label = (c.name || '?') + ': ' + e.service + ' (' + e.stage + ')' + (q.length ? '. Quotations: ' + q.map(x => x.number + ' ' + x.status).join(', ') : '');
+    const row = document.createElement('div'), btn = document.createElement('button');
+    row.className = 'r'; row.textContent = label; btn.textContent = 'Delete';
+    btn.onclick = async () => {
+      if (!confirm('Delete this record with its notes and quotations? ' + label)) return;
+      btn.disabled = true;
+      try {
+        save({ customer: c, enquiry: e, notes: d.notes.filter(x => x.enquiry_id === e.id), quotations: q });
+        const { error } = await db.rpc('delete_enquiry', { eid: e.id });
+        if (error) throw error;
+        draw(await readAll());
+      } catch (err) { alert(err.message); btn.disabled = false }
+    };
+    row.append(document.createElement('br'), btn); list.append(row);
+  }
+}
+async function start() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { n.textContent = 'Sign in to the staff system first, then come back.'; return }
+  draw(await readAll());
+  w.oninput = () => b.disabled = w.value !== 'DELETE';
+}
+b.onclick = async () => {
+  b.disabled = true;
+  try {
+    const data = await readAll();
+    if (!confirm('Delete everything? ' + counts(data))) return;
+    save(data);
+    const { error } = await db.rpc('clean_data', { confirm_word: w.value });
+    if (error) throw error;
+    w.value = ''; draw(await readAll());
+  } catch (e) { alert(e.message) }
+};
+start().catch(e => n.textContent = e.message);
+</script></html>
