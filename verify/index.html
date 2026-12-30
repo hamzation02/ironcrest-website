@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>IRONCREST ID check</title>
+<style>body{margin:0;font:16px/1.5 Arial,sans-serif;color:#0B1F3A}header{background:#0B1F3A;color:#fff;border-bottom:5px solid #C49A35;padding:14px 16px}header a{color:#fff;display:block}
+main{max-width:640px;margin:auto;padding:16px}input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin:4px 0 12px;border:1px solid #999;border-radius:4px}button{background:#C49A35;border:0;font-weight:700}
+.r{display:block;border-bottom:1px solid #ddd;padding:10px 0;color:inherit}
+.cards{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.card{box-sizing:border-box;width:85.6mm;height:54mm;border:1px solid #0B1F3A;border-radius:3mm;overflow:hidden;font-size:9pt;line-height:1.35}
+.band{background:#0B1F3A;color:#fff;padding:2mm 3mm;border-bottom:1mm solid #C49A35;font-weight:700}.in{display:flex;gap:3mm;padding:2mm 3mm}.in b{font-size:11pt}.in img{width:25mm;height:25mm;align-self:center}
+.s{font-size:28px;font-weight:700;color:#fff;padding:16px;text-align:center;border-radius:8px}
+@media print{header,.no{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>
+<header><b>IRONCREST PROJECTS LIMITED</b>ID card check</header><main id="m">Checking</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient('https://tqkqdehoocfgufpaoagp.supabase.co', 'sb_publishable_8KXZZk0rwVlcXZqpV5POsA_dKzbu-eO');
+const m = document.getElementById('m');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const kind = t => t === 'EMP' ? 'EMPLOYEE' : 'CONTRACT WORKER';
+(async () => {
+  const t = new URLSearchParams(location.search).get('t');
+  const { data, error } = t ? await db.rpc('verify_card', { t }) : { data: null };
+  if (error) { m.textContent = 'The check could not be completed. Try again.'; return }
+  if (!data) { m.innerHTML = '<div class="s" style="background:#454B54">NOT VERIFIED</div><p>This code is not a current Ironcrest ID card.</p>'; return }
+  const colour = { VALID: '#1e7d45', EXPIRED: '#8a5a00', SUSPENDED: '#b3261e', REVOKED: '#b3261e' }[data.status];
+  m.innerHTML = `<div class="s" style="background:${colour}">${data.status}</div><h2>${esc(data.name)}</h2><p>${esc(data.id_no)}<br>${kind(data.type)}<br>${esc(data.job_title)}, ${esc(data.department)}<br>Issued ${data.issued}<br>Expires ${data.expires}</p><p>Checked ${new Date().toLocaleString()}</p>`;
+})();
+</script></html>
