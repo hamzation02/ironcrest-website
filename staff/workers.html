@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>IRONCREST Workers</title>
+<style>body{margin:0;font:16px/1.5 Arial,sans-serif;color:#0B1F3A}header{background:#0B1F3A;color:#fff;border-bottom:5px solid #C49A35;padding:14px 16px}header a{color:#fff;display:block}
+main{max-width:640px;margin:auto;padding:16px}input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin:4px 0 12px;border:1px solid #999;border-radius:4px}button{background:#C49A35;border:0;font-weight:700}
+.r{display:block;border-bottom:1px solid #ddd;padding:10px 0;color:inherit}
+.cards{display:flex;flex-wrap:wrap;justify-content:center;gap:6mm;margin:12px 0}
+.card{position:relative;box-sizing:border-box;width:54mm;height:85.6mm;border-radius:3.5mm;overflow:hidden;background:#0B1F3A;color:#fff;text-align:center;font-size:7pt;line-height:1.3;zoom:1.5}
+.card>*{position:relative}.card>svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.logo{display:flex;align-items:center;justify-content:center;gap:2mm;margin-top:5mm;text-align:left;font-weight:700;font-size:11pt;line-height:1}.logo svg{width:8mm;height:7.6mm}.logo small{display:block;font-size:4.6pt;letter-spacing:1.6px;margin-top:1mm}
+.ph{display:block;margin:3mm auto 2mm;width:30mm;height:36mm;object-fit:cover;border:0.8mm solid #C49A35;border-radius:5mm;background:#fff}
+.nm{font-size:10.5pt;font-weight:700;line-height:1.15;padding:0 2mm}.jt{color:#E3BE62;font-weight:700;font-size:8pt;margin-top:0.5mm}
+.card .foot{position:absolute;left:4mm;right:3mm;bottom:3.5mm;display:flex;align-items:flex-end;justify-content:space-between;text-align:left;font-size:6.2pt;line-height:1.55}.foot img{width:17mm;height:17mm;background:#fff;border-radius:1.5mm}
+.back{display:flex;flex-direction:column;align-items:center;padding:0 5mm}.back p{margin:5mm 0 0}.back .rc{position:absolute;bottom:4mm;left:0;right:0;color:#E3BE62;font-weight:700}
+@media print{.card{zoom:1;break-inside:avoid}}
+.s{font-size:28px;font-weight:700;color:#fff;padding:16px;text-align:center;border-radius:8px}
+@media print{header,.no{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>
+<header><b>IRONCREST PROJECTS LIMITED</b><a href="workers.html">Workers</a><a href="dashboard.html">Dashboard</a></header><main id="m">Loading</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient('https://tqkqdehoocfgufpaoagp.supabase.co', 'sb_publishable_8KXZZk0rwVlcXZqpV5POsA_dKzbu-eO');
+const m = document.getElementById('m');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const kind = t => t === 'EMP' ? 'EMPLOYEE' : 'CONTRACT WORKER';
+const ok = r => { if (r.error) { alert(r.error.message); throw r.error } return r.data };
+async function shrink(file) {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const c = document.createElement('canvas'); c.width = 300; c.height = 360;
+  const k = Math.max(c.width / img.width, c.height / img.height);
+  c.getContext('2d').drawImage(img, (c.width - img.width * k) / 2, (c.height - img.height * k) / 2, img.width * k, img.height * k);
+  return c.toDataURL('image/jpeg', 0.8);
+}
+async function show() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { m.innerHTML = '<p><a href="./">Sign in first</a>, then come back.</p>'; return }
+  const id = +location.hash.slice(1);
+  const list = ok(await db.from('workers').select('*').order('id', { ascending: false }));
+  if (!id) {
+    m.innerHTML = '<h2>Add a worker</h2><form><select name="type"><option value="EMP">Employee</option><option value="CON">Contract worker</option></select>Full name<input name="name" required>Phone<input name="phone" type="tel">Department<input name="department" required>Job title<input name="job_title" required>Card expiry (contractor: no later than contract end)<input name="expires" type="date" required>Passport photo (face clearly visible)<input id="pic" type="file" accept="image/*" required><label><input type="checkbox" name="consent" required style="width:auto"> The worker agrees to their photo appearing on the ID card and QR check page</label><button>Save for approval</button></form><h2>Workers</h2>'
+      + (list.map(x => `<a class="r" href="#${x.id}"><b>${esc(x.name)}</b>, ${esc(x.job_title)}<br><small>${esc(x.id_no || 'No ID yet')} · ${esc(x.status)}</small></a>`).join('') || '<p>No workers yet.</p>');
+    m.querySelector('form').onsubmit = async e => {
+      e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true;
+      try {
+        const row = Object.fromEntries(new FormData(e.target));
+        row.consent = true;
+        row.photo = await shrink(document.getElementById('pic').files[0]);
+        ok(await db.from('workers').insert(row)); show() }
+      catch (err) { if (!err.code) alert('That photo could not be saved. Try a JPG or PNG.') } finally { b.disabled = false }
+    };
+    return;
+  }
+  const x = list.find(v => v.id === id);
+  if (!x) { m.textContent = 'Worker not found.'; return }
+  const acts = { Pending: ['approve', 'reject'], Active: ['suspend', 'replace', 'revoke'], Suspended: ['reactivate', 'revoke'] }[x.status] || [];
+  const label = { approve: 'Approve', reject: 'Reject', suspend: 'Suspend', reactivate: 'Reactivate', replace: 'Lost card: issue new QR', revoke: 'Revoke card' };
+  let card = '';
+  if (x.status === 'Active') {
+    const q = qrcode(0, 'M'); q.addData('https://ironcrestprojectsltd.com/verify/?t=' + x.token); q.make();
+    const bg = '<svg class="bg" viewBox="0 0 54 85.6" preserveAspectRatio="none" aria-hidden="true"><path fill="#C49A35" d="M54 9V19L48 25V15ZM0 38L5 33V45L0 50Z"/><path fill="#1B3358" d="M54 21V29L48 35V27ZM54 56V85.6H26Z"/></svg>';
+    const logo = '<div class="logo"><svg viewBox="149 253 397 379" aria-hidden="true"><path fill="#C49A35" d="M167 253H257L275 271V316H243V569H275V614L257 632H167L149 614V569H180V316H149V271Z"/><path fill="#fff" d="M392 253H546L483 316H418L365 369V516L418 569H483L546 632H392L302 542V343Z"/></svg><div>IRONCREST<small>PROJECTS LIMITED</small></div></div>';
+    card = `<div class="cards"><div class="card">${bg}${logo}${x.photo ? `<img class="ph" alt="Photo" src="${esc(x.photo)}">` : ''}<div class="nm">${esc(x.name)}</div><div class="jt">${esc(x.job_title)}</div>
+<div class="foot"><div>ID: <b>${esc(x.id_no)}</b><br>Dept: ${esc(x.department)}<br>Expires: ${x.expires}<br><b>${kind(x.type)}</b></div><img alt="QR code" src="${q.createDataURL(6, 2)}"></div></div>
+<div class="card back">${bg}${logo}<p>Scan the QR code on the front to check this card.</p><p>This card is the property of Ironcrest Projects Limited. If found, please call<br><b>+234 703 946 9067</b></p><p>ironcrestprojectsltd.com</p><p>Issued: ${x.issued}</p><div class="rc">RC 10093296</div></div></div><button class="no" id="p">Print card</button>`;
+  }
+  m.innerHTML = `<div class="no"><h2>${esc(x.name)}</h2><p>${kind(x.type)}, ${esc(x.job_title)}, ${esc(x.department)}<br>${esc(x.phone)}<br>Expires ${x.expires}<br>Status: <b>${esc(x.status)}</b></p>${x.photo ? `<img alt="Photo" src="${esc(x.photo)}" style="width:150px">` : '<p>No photo.</p>'}</div>${card}<div class="no">${acts.map(a => `<button data-a="${a}">${label[a]}</button>`).join('')}</div>`;
+  const p = document.getElementById('p'); if (p) p.onclick = () => print();
+  m.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.a, why = ['reject','suspend','replace','revoke'].includes(a) ? prompt('Reason') : '';
+    if (why === null || !confirm(b.textContent + '?')) return;
+    ok(await db.rpc('worker_action', { wid: x.id, act: a, why })); show();
+  });
+}
+addEventListener('hashchange', show); show();
+</script></html>
