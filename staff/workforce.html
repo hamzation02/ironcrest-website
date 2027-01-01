@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>IRONCREST Workforce</title>
+<style>:root{--ink:#0B1F3A;--gold:#C49A35}body{margin:0;font:16px/1.5 Inter,Arial,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--ink);color:#fff;border-bottom:5px solid var(--gold);padding:14px 16px}header b{display:block;font-size:20px}header a{color:#fff;margin-right:16px}
+main{max-width:640px;margin:auto;padding:16px}select,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin:4px 0 12px;border:1px solid #999;border-radius:4px}button{background:var(--gold);border:0;font-weight:600}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.c{background:#f4f2ee;border-top:3px solid var(--gold);padding:10px}.c b{display:block;font-size:22px}
+h2,h3{color:var(--ink)}.t{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}.t a{background:var(--ink);color:#fff;text-decoration:none;text-align:center;padding:10px 4px;border-radius:10px;font-size:13px;border-bottom:4px solid var(--gold)}.t span{display:block;font-size:24px}
+.box{border:1px solid #e2dfd8;border-radius:10px;padding:12px;margin:12px 0}.box h3{margin:0 0 10px}.pie{display:flex;align-items:center;gap:16px}.d{width:130px;height:130px;flex:none;border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 38%,#000 39%);mask:radial-gradient(circle,transparent 38%,#000 39%)}.k{font-size:13px}.k i{display:inline-block;width:10px;height:10px;margin-right:6px}
+.bars{display:flex;align-items:flex-end;gap:8px;height:150px}.bars div{flex:1;text-align:center;font-size:12px}.bars i{display:block;background:var(--ink);border-top:4px solid var(--gold);border-radius:4px 4px 0 0}
+.r{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #ddd;padding:8px 0}a.r{color:inherit}</style>
+<header><b>IRONCREST PROJECTS LIMITED</b><a href="dashboard.html">Dashboard</a><a href="workers.html">Workers</a></header>
+<main><h2>Workforce</h2><div id="m">Loading</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient('https://tqkqdehoocfgufpaoagp.supabase.co', 'sb_publishable_8KXZZk0rwVlcXZqpV5POsA_dKzbu-eO');
+const m = document.getElementById('m');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const N = v => '₦' + Number(v).toLocaleString('en-NG', { minimumFractionDigits: 2 });
+const card = (l, v) => `<div class="c">${l}<b>${v}</b></div>`;
+const line = (a, b) => `<div class="r"><span>${esc(a)}</span><b>${b}</b></div>`;
+function csv(name, rows) {
+  // Visitors type some of this text, so stop spreadsheets reading it as a formula
+  const cell = v => '"' + String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' }));
+  a.download = name; a.click();
+}
+const colors = ['#0B1F3A','#C49A35','#454B54','#2E7D5B','#B3261E','#4A78B0','#8E6BAE','#D9822B','#9AA0A6'];
+function pie(title, data) {
+  const d = data.filter(x => x[1]), total = d.reduce((t, x) => t + x[1], 0);
+  let at = 0;
+  const stops = d.map((x, i) => `${colors[i % 9]} ${at}% ${at += x[1] / total * 100}%`).join(',');
+  return `<div class="box"><h3>${title}</h3>` + (total ? `<div class="pie"><div class="d" style="background:conic-gradient(${stops})"></div><div class="k">${d.map((x, i) => `<div><i style="background:${colors[i % 9]}"></i>${esc(x[0])}: <b>${x[1]}</b> (${Math.round(x[1] / total * 100)}%)</div>`).join('')}</div></div>` : 'No records yet.') + '</div>';
+}
+function bars(title, data) {
+  const max = Math.max(1, ...data.map(x => x[1]));
+  return `<div class="box"><h3>${title}</h3><div class="bars">${data.map(x => `<div><b>${x[1]}</b><i style="height:${x[1] / max * 100}px"></i>${esc(x[0])}</div>`).join('')}</div></div>`;
+}
+async function show() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { m.innerHTML = '<p><a href="./">Sign in first</a>, then come back.</p>'; return }
+  const W = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await db.from('workers').select('id,type,name,phone,department,job_title,status,id_no,issued,expires,created_by').order('id', { ascending: false }).range(i, i + 999);
+    if (error) { m.textContent = error.message; return }
+    W.push(...data); if (data.length < 1000) break;
+  }
+  const day = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.toLocaleDateString('en-CA') };
+  const today = day(0), soon = day(30);
+  const state = w => w.status === 'Active' && w.expires < today ? 'Expired' : w.status;
+  const count = s => W.filter(w => state(w) === s).length;
+  const active = W.filter(w => state(w) === 'Active');
+  const expiring = active.filter(w => w.expires <= soon).sort((a, b) => a.expires.localeCompare(b.expires));
+  const group = (list, f) => Object.entries(list.reduce((o, w) => { const k = f(w); o[k] = (o[k] || 0) + 1; return o }, Object.create(null))).sort((a, b) => b[1] - a[1]);
+  const item = (w, extra) => `<a class="r" href="workers.html#${w.id}"><span>${esc(w.name)}, ${esc(w.job_title)}</span><b>${esc(extra)}</b></a>`;
+  m.innerHTML = '<div class="g">' + card('Active cards', active.length) + card('Waiting approval', count('Pending')) + card('Expiring in 30 days', expiring.length) + card('Expired', count('Expired')) + card('Suspended', count('Suspended')) + card('Revoked', count('Revoked')) + '</div>'
+    + pie('Records by status', group(W, state))
+    + pie('Active: employees and contractors', group(active, w => w.type === 'EMP' ? 'Employees' : 'Contract workers'))
+    + bars('Active by department (top 6)', group(active, w => w.department.trim()).slice(0, 6))
+    + '<h3>Waiting approval</h3>' + (W.filter(w => w.status === 'Pending').map(w => item(w, w.created_by ? 'Added by staff' : 'Self-registered')).join('') || '<p>None.</p>')
+    + '<h3>Expiring soon</h3>' + (expiring.map(w => item(w, w.expires)).join('') || '<p>None in the next 30 days.</p>')
+    + '<button id="x">Download workforce list (CSV)</button>';
+  document.getElementById('x').onclick = () => csv('workforce.csv', [['ID','Name','Phone','Type','Department','Job title','Status','Issued','Expires'], ...W.map(w => [w.id_no, w.name, w.phone, w.type === 'EMP' ? 'Employee' : 'Contract worker', w.department, w.job_title, state(w), w.issued, w.expires])]);
+}
+show();
+</script></html>
