@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>IRONCREST Worker registration</title>
+<style>body{margin:0;font:16px/1.5 Arial,sans-serif;color:#0B1F3A}header{background:#0B1F3A;color:#fff;border-bottom:5px solid #C49A35;padding:14px 16px}header a{color:#fff;display:block}
+main{max-width:640px;margin:auto;padding:16px}input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin:4px 0 12px;border:1px solid #999;border-radius:4px}button{background:#C49A35;border:0;font-weight:700}
+.r{display:block;border-bottom:1px solid #ddd;padding:10px 0;color:inherit}
+.cards{display:flex;flex-wrap:wrap;justify-content:center;gap:6mm;margin:12px 0}
+.card{position:relative;box-sizing:border-box;width:54mm;height:85.6mm;border-radius:3.5mm;overflow:hidden;background:#0B1F3A;color:#fff;text-align:center;font-size:7pt;line-height:1.3;zoom:1.5}
+.card>*{position:relative}.card>svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.logo{display:flex;align-items:center;justify-content:center;gap:2mm;margin-top:5mm;text-align:left;font-weight:700;font-size:11pt;line-height:1}.logo svg{width:8mm;height:7.6mm}.logo small{display:block;font-size:4.6pt;letter-spacing:1.6px;margin-top:1mm}
+.ph{display:block;margin:3mm auto 2mm;width:30mm;height:36mm;object-fit:cover;border:0.8mm solid #C49A35;border-radius:5mm;background:#fff}
+.nm{font-size:10.5pt;font-weight:700;line-height:1.15;padding:0 2mm}.jt{color:#E3BE62;font-weight:700;font-size:8pt;margin-top:0.5mm}
+.card .foot{position:absolute;left:4mm;right:3mm;bottom:3.5mm;display:flex;align-items:flex-end;justify-content:space-between;text-align:left;font-size:6.2pt;line-height:1.55}.foot img{width:17mm;height:17mm;background:#fff;border-radius:1.5mm}
+.back{display:flex;flex-direction:column;align-items:center;padding:0 5mm}.back p{margin:2.5mm 0 0}.card.back img{width:18mm;height:18mm;margin-top:3mm;background:#fff;border-radius:1.5mm}.back .rc{position:absolute;bottom:4mm;left:0;right:0;color:#E3BE62;font-weight:700}
+@media print{.card{zoom:1;break-inside:avoid}}
+.s{font-size:28px;font-weight:700;color:#fff;padding:16px;text-align:center;border-radius:8px}
+@media print{header,.no{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>
+<header><b>IRONCREST PROJECTS LIMITED</b>Worker registration</header><main id="m"><form>
+Full name<input name="p_name" maxlength="80" required autocomplete="name">Phone<input name="p_phone" type="tel" required autocomplete="tel">
+Department or trade area<input name="p_department" maxlength="60" required>Job title<input name="p_job" maxlength="60" required>
+Date of birth<input name="p_dob" type="date" required>Home address<input name="p_address" maxlength="200" required autocomplete="street-address">Next of kin: full name<input name="p_kin_name" maxlength="80" required>Next of kin: phone<input name="p_kin_phone" type="tel" maxlength="20" required>
+Your photo (head and shoulders, plain background)<input id="pic" type="file" accept="image/*" required>
+<input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px">
+<label><input id="ok" type="checkbox" required style="width:auto"> I agree that Ironcrest Projects Limited may keep these details, and show my name, photo and role on my ID card and its QR check page. My address, date of birth and next of kin are for company admins only, and my next of kin knows I have given their details. To correct or remove them, I can email info@ironcrestprojectsltd.com.</label>
+<button>Send registration</button></form></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient('https://tqkqdehoocfgufpaoagp.supabase.co', 'sb_publishable_8KXZZk0rwVlcXZqpV5POsA_dKzbu-eO', { auth: { persistSession: false } });
+const m = document.getElementById('m'), form = m.querySelector('form'), done = '<h2>Registration received</h2><p>The office will check your details and contact you.</p>';
+async function shrink(file) {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const c = document.createElement('canvas'); c.width = 300; c.height = 360;
+  const k = Math.max(c.width / img.width, c.height / img.height);
+  c.getContext('2d').drawImage(img, (c.width - img.width * k) / 2, (c.height - img.height * k) / 2, img.width * k, img.height * k);
+  return c.toDataURL('image/jpeg', 0.8);
+}
+form.onsubmit = async e => {
+  e.preventDefault();
+  const b = form.querySelector('button'), d = Object.fromEntries(new FormData(form));
+  if (d.website) { m.innerHTML = done; return }
+  delete d.website; b.disabled = true;
+  try { d.p_photo = await shrink(document.getElementById('pic').files[0]) } catch { alert('Choose a JPG or PNG photo.'); b.disabled = false; return }
+  d.p_consent = document.getElementById('ok').checked;
+  const { error } = await db.rpc('register_worker', d);
+  if (error) { alert(error.message); b.disabled = false } else m.innerHTML = done;
+};
+</script></html>
