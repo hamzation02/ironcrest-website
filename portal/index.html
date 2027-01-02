@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>IRONCREST Worker portal</title>
+<style>body{margin:0;font:16px/1.5 Arial,sans-serif;color:#0B1F3A}header{background:#0B1F3A;color:#fff;border-bottom:5px solid #C49A35;padding:14px 16px}header a{color:#fff;display:block}
+main{max-width:640px;margin:auto;padding:16px}input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin:4px 0 12px;border:1px solid #999;border-radius:4px}button{background:#C49A35;border:0;font-weight:700}
+.r{display:block;border-bottom:1px solid #ddd;padding:10px 0;color:inherit}
+.cards{display:flex;flex-wrap:wrap;justify-content:center;gap:6mm;margin:12px 0}
+.card{position:relative;box-sizing:border-box;width:54mm;height:85.6mm;border-radius:3.5mm;overflow:hidden;background:#0B1F3A;color:#fff;text-align:center;font-size:7pt;line-height:1.3;zoom:1.5}
+.card>*{position:relative}.card>svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.logo{display:flex;align-items:center;justify-content:center;gap:2mm;margin-top:5mm;text-align:left;font-weight:700;font-size:11pt;line-height:1}.logo svg{width:8mm;height:7.6mm}.logo small{display:block;font-size:4.6pt;letter-spacing:1.6px;margin-top:1mm}
+.ph{display:block;margin:3mm auto 2mm;width:30mm;height:36mm;object-fit:cover;border:0.8mm solid #C49A35;border-radius:5mm;background:#fff}
+.nm{font-size:10.5pt;font-weight:700;line-height:1.15;padding:0 2mm}.jt{color:#E3BE62;font-weight:700;font-size:8pt;margin-top:0.5mm}
+.card .foot{position:absolute;left:4mm;right:3mm;bottom:3.5mm;display:flex;align-items:flex-end;justify-content:space-between;text-align:left;font-size:6.2pt;line-height:1.55}.foot img{width:17mm;height:17mm;background:#fff;border-radius:1.5mm}
+.back{display:flex;flex-direction:column;align-items:center;padding:0 5mm}.back p{margin:2.5mm 0 0}.card.back img{width:18mm;height:18mm;margin-top:3mm;background:#fff;border-radius:1.5mm}.back .rc{position:absolute;bottom:4mm;left:0;right:0;color:#E3BE62;font-weight:700}
+@media print{.card{zoom:1;break-inside:avoid}}
+.s{font-size:28px;font-weight:700;color:#fff;padding:16px;text-align:center;border-radius:8px}
+@media print{header,.no{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>
+<header><b>IRONCREST PROJECTS LIMITED</b>Worker portal</header><main id="m"><form class="no">ID number (on your card)<input name="p_id" placeholder="IRP-EMP-2027-0001" autocapitalize="characters" required>6-digit PIN<input name="p_pin" type="password" inputmode="numeric" maxlength="6" required><button>See my ID card</button></form></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient('https://tqkqdehoocfgufpaoagp.supabase.co', 'sb_publishable_8KXZZk0rwVlcXZqpV5POsA_dKzbu-eO', { auth: { persistSession: false } });
+const m = document.getElementById('m'), form = m.querySelector('form');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const kind = t => t === 'EMP' ? 'EMPLOYEE' : 'CONTRACT WORKER';
+form.onsubmit = async e => {
+  e.preventDefault(); const b = form.querySelector('button'); b.disabled = true;
+  const { data: x, error } = await db.rpc('portal_login', Object.fromEntries(new FormData(form)));
+  b.disabled = false;
+  if (error) return alert('Could not connect. Try again.');
+  if (!x) return alert('Wrong ID or PIN. After 5 wrong tries, wait 30 minutes or ask the office.');
+  let card = '';
+  if (x.token) {
+    const q = qrcode(0, 'M'); q.addData('https://ironcrestprojectsltd.com/verify/?t=' + x.token); q.make();
+    const bg = '<svg class="bg" viewBox="0 0 54 85.6" preserveAspectRatio="none" aria-hidden="true"><path fill="#C49A35" d="M54 9V19L48 25V15ZM0 38L5 33V45L0 50Z"/><path fill="#1B3358" d="M54 21V29L48 35V27ZM54 56V85.6H26Z"/></svg>';
+    const logo = '<div class="logo"><svg viewBox="149 253 397 379" aria-hidden="true"><path fill="#C49A35" d="M167 253H257L275 271V316H243V569H275V614L257 632H167L149 614V569H180V316H149V271Z"/><path fill="#fff" d="M392 253H546L483 316H418L365 369V516L418 569H483L546 632H392L302 542V343Z"/></svg><div>IRONCREST<small>PROJECTS LIMITED</small></div></div>';
+    const site = qrcode(0, 'M'); site.addData('https://ironcrestprojectsltd.com/'); site.make();
+    card = `<div class="cards"><div class="card">${bg}${logo}${x.photo ? `<img class="ph" alt="Photo" src="${esc(x.photo)}">` : ''}<div class="nm">${esc(x.name)}</div><div class="jt">${esc(x.job_title)}</div>
+<div class="foot"><div>ID: <b>${esc(x.id_no)}</b><br>Dept: ${esc(x.department)}<br>Expires: ${x.expires}<br><b>${kind(x.type)}</b></div><img alt="QR code" src="${q.createDataURL(6, 2)}"></div></div>
+<div class="card back">${bg}${logo}<p>Scan the QR code on the front to check this card.</p><p>This card is the property of Ironcrest Projects Limited. If found, please call<br><b>+234 703 946 9067</b></p><img alt="Website QR code" src="${site.createDataURL(6, 2)}"><p>Visit our website<br><b>ironcrestprojectsltd.com</b></p><p>Issued: ${x.issued}</p><div class="rc">RC 10093296</div></div></div><button class="no" id="p">Print card</button>`;
+  }
+  m.innerHTML = `<div class="no"><h2>${esc(x.name)}</h2><p>Status: <b>${esc(x.status)}</b><br>Expires ${x.expires}</p></div>${card || '<p>Your card is not valid now. Please contact the office on +234 703 946 9067.</p>'}<button class="no" id="out">Sign out</button>`;
+  const p = document.getElementById('p'); if (p) p.onclick = () => print();
+  document.getElementById('out').onclick = () => location.reload();
+};
+</script></html>
